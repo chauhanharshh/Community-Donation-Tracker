@@ -1,0 +1,293 @@
+import javax.swing.*;
+import javax.swing.table.DefaultTableModel;
+import java.awt.*;
+import java.util.ArrayList;
+import java.util.List;
+
+// Model Classes
+class Item {
+    int id;
+    String name;
+    String category;
+    String location;
+    String status; // available, requested, donated
+    int quantity;
+
+    public Item(int id, String name, String category, String location, String status, int quantity) {
+        this.id = id;
+        this.name = name;
+        this.category = category;
+        this.location = location;
+        this.status = status;
+        this.quantity = quantity;
+    }
+}
+
+class User {
+    int id;
+    String name;
+    String role; // donor, NGO, admin
+    String location;
+
+    public User(int id, String name, String role, String location) {
+        this.id = id;
+        this.name = name;
+        this.role = role;
+        this.location = location;
+    }
+}
+
+// Database Simulation
+class Database {
+    static List<Item> items = new ArrayList<>();
+    static List<User> users = new ArrayList<>();
+    static int itemIdCounter = 1;
+    static int userIdCounter = 1;
+
+    public static void addItem(Item item) {
+        items.add(item);
+    }
+
+    public static List<Item> getAvailableItems(String filterLocation, String filterCategory) {
+        List<Item> filteredItems = new ArrayList<>();
+        for (Item item : items) {
+            if (item.status.equals("available")) {
+                if ((!filterLocation.isEmpty() && item.location.equals(filterLocation)) ||
+                        (!filterCategory.isEmpty() && item.category.equals(filterCategory)) ||
+                        (filterLocation.isEmpty() && filterCategory.isEmpty())) {
+                    filteredItems.add(item);
+                }
+            }
+        }
+        return filteredItems;
+    }
+
+    public static void updateItemStatus(int itemId, String newStatus) {
+        for (Item item : items) {
+            if (item.id == itemId) {
+                item.status = newStatus;
+            }
+        }
+    }
+}
+
+// GUI Class
+public class CommunityDonationTracker {
+    private JFrame frame;
+    private JTable table;
+    private JTextField nameField, categoryField, locationField, quantityField, searchField;
+    private JComboBox<String> locationFilterBox, categoryFilterBox;
+    private JButton editButton, deleteButton;
+    private int selectedItemId = -1;
+
+    public CommunityDonationTracker() {
+        frame = new JFrame("Community Donation Tracker");
+        frame.setSize(1000, 600);
+        frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        frame.setLayout(new BorderLayout());
+
+        Font font = new Font("Arial", Font.PLAIN, 14);
+        Color bgColor = new Color(240, 248, 255);
+        Color panelColor = new Color(224, 255, 255);
+        Color buttonColor = new Color(100, 149, 237);
+        Color buttonText = Color.WHITE;
+
+        JPanel topPanel = new JPanel(new GridLayout(3, 1));
+        topPanel.setBackground(bgColor);
+
+        // Input Panel
+        JPanel inputPanel = new JPanel(new FlowLayout());
+        inputPanel.setBackground(panelColor);
+        nameField = new JTextField(10);
+        categoryField = new JTextField(10);
+        locationField = new JTextField(10);
+        quantityField = new JTextField(5);
+        JButton addButton = new JButton("Add Donation");
+        editButton = new JButton("Edit Item");
+        deleteButton = new JButton("Delete Item");
+
+        styleButton(addButton, buttonColor, buttonText, font);
+        styleButton(editButton, buttonColor, buttonText, font);
+        styleButton(deleteButton, buttonColor, buttonText, font);
+
+        inputPanel.add(new JLabel("Item Name:")).setFont(font);
+        inputPanel.add(nameField);
+        inputPanel.add(new JLabel("Category:")).setFont(font);
+        inputPanel.add(categoryField);
+        inputPanel.add(new JLabel("Location:")).setFont(font);
+        inputPanel.add(locationField);
+        inputPanel.add(new JLabel("Quantity:")).setFont(font);
+        inputPanel.add(quantityField);
+        inputPanel.add(addButton);
+        inputPanel.add(editButton);
+        inputPanel.add(deleteButton);
+
+        // Filter Panel
+        JPanel filterPanel = new JPanel(new FlowLayout());
+        filterPanel.setBackground(panelColor);
+        locationFilterBox = new JComboBox<>(new String[]{"", "Delhi", "Mumbai", "Kolkata", "Chennai"});
+        categoryFilterBox = new JComboBox<>(new String[]{"", "Clothes", "Books", "Stationery"});
+        JButton filterButton = new JButton("Filter Items");
+        styleButton(filterButton, buttonColor, buttonText, font);
+
+        filterPanel.add(new JLabel("Filter by Location:")).setFont(font);
+        filterPanel.add(locationFilterBox);
+        filterPanel.add(new JLabel("Category:")).setFont(font);
+        filterPanel.add(categoryFilterBox);
+        filterPanel.add(filterButton);
+
+        // Search Panel
+        JPanel searchPanel = new JPanel(new FlowLayout());
+        searchPanel.setBackground(panelColor);
+        searchField = new JTextField(15);
+        JButton searchButton = new JButton("Search");
+        styleButton(searchButton, buttonColor, buttonText, font);
+
+        searchPanel.add(new JLabel("Search by Name:")).setFont(font);
+        searchPanel.add(searchField);
+        searchPanel.add(searchButton);
+
+        topPanel.add(inputPanel);
+        topPanel.add(filterPanel);
+        topPanel.add(searchPanel);
+        frame.add(topPanel, BorderLayout.NORTH);
+
+        // Table
+        table = new JTable();
+        table.setFont(font);
+        table.setRowHeight(25);
+        table.setBackground(new Color(250, 250, 250));
+        table.setGridColor(Color.LIGHT_GRAY);
+        table.setFillsViewportHeight(true);
+        frame.add(new JScrollPane(table), BorderLayout.CENTER);
+
+        table.getSelectionModel().addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting() && table.getSelectedRow() != -1) {
+                selectedItemId = Integer.parseInt(table.getValueAt(table.getSelectedRow(), 0).toString());
+                nameField.setText(table.getValueAt(table.getSelectedRow(), 1).toString());
+                categoryField.setText(table.getValueAt(table.getSelectedRow(), 2).toString());
+                locationField.setText(table.getValueAt(table.getSelectedRow(), 3).toString());
+                quantityField.setText(table.getValueAt(table.getSelectedRow(), 4).toString());
+            }
+        });
+
+        addButton.addActionListener(e -> {
+            String name = nameField.getText();
+            String category = categoryField.getText();
+            String location = locationField.getText();
+            String quantityText = quantityField.getText();
+
+            if (!name.isEmpty() && !category.isEmpty() && !location.isEmpty() && !quantityText.isEmpty()) {
+                try {
+                    int quantity = Integer.parseInt(quantityText);
+                    Item newItem = new Item(Database.itemIdCounter++, name, category, location, "available", quantity);
+                    Database.addItem(newItem);
+                    JOptionPane.showMessageDialog(frame, "Item added for donation.");
+                    clearInputFields();
+                    refreshTable("", "");
+                } catch (NumberFormatException ex) {
+                    JOptionPane.showMessageDialog(frame, "Quantity must be a number.");
+                }
+            } else {
+                JOptionPane.showMessageDialog(frame, "Please fill all fields.");
+            }
+        });
+
+        editButton.addActionListener(e -> {
+            if (selectedItemId != -1) {
+                for (Item item : Database.items) {
+                    if (item.id == selectedItemId) {
+                        item.name = nameField.getText();
+                        item.category = categoryField.getText();
+                        item.location = locationField.getText();
+                        try {
+                            item.quantity = Integer.parseInt(quantityField.getText());
+                        } catch (NumberFormatException ex) {
+                            JOptionPane.showMessageDialog(frame, "Invalid quantity.");
+                        }
+                        break;
+                    }
+                }
+                JOptionPane.showMessageDialog(frame, "Item updated.");
+                clearInputFields();
+                refreshTable("", "");
+                selectedItemId = -1;
+            } else {
+                JOptionPane.showMessageDialog(frame, "Select an item to edit.");
+            }
+        });
+
+        deleteButton.addActionListener(e -> {
+            if (selectedItemId != -1) {
+                Database.items.removeIf(item -> item.id == selectedItemId);
+                JOptionPane.showMessageDialog(frame, "Item deleted.");
+                clearInputFields();
+                refreshTable("", "");
+                selectedItemId = -1;
+            } else {
+                JOptionPane.showMessageDialog(frame, "Select an item to delete.");
+            }
+        });
+
+        filterButton.addActionListener(e -> {
+            String location = (String) locationFilterBox.getSelectedItem();
+            String category = (String) categoryFilterBox.getSelectedItem();
+            refreshTable(location, category);
+        });
+
+        searchButton.addActionListener(e -> {
+            String keyword = searchField.getText().trim().toLowerCase();
+            List<Item> matchedItems = new ArrayList<>();
+            for (Item item : Database.items) {
+                if (item.status.equals("available") && item.name.toLowerCase().contains(keyword)) {
+                    matchedItems.add(item);
+                }
+            }
+            updateTable(matchedItems);
+        });
+
+        refreshTable("", "");
+        frame.setVisible(true);
+    }
+
+    private void refreshTable(String location, String category) {
+        List<Item> items = Database.getAvailableItems(location, category);
+        updateTable(items);
+    }
+
+    private void updateTable(List<Item> items) {
+        String[] columns = {"ID", "Name", "Category", "Location", "Quantity", "Status"};
+        String[][] data = new String[items.size()][6];
+
+        for (int i = 0; i < items.size(); i++) {
+            Item it = items.get(i);
+            data[i][0] = String.valueOf(it.id);
+            data[i][1] = it.name;
+            data[i][2] = it.category;
+            data[i][3] = it.location;
+            data[i][4] = String.valueOf(it.quantity);
+            data[i][5] = it.status;
+        }
+
+        table.setModel(new DefaultTableModel(data, columns));
+    }
+
+    private void clearInputFields() {
+        nameField.setText("");
+        categoryField.setText("");
+        locationField.setText("");
+        quantityField.setText("");
+        searchField.setText("");
+    }
+
+    private void styleButton(JButton button, Color bg, Color fg, Font font) {
+        button.setBackground(bg);
+        button.setForeground(fg);
+        button.setFont(font);
+        button.setFocusPainted(false);
+    }
+
+    public static void main(String[] args) {
+        SwingUtilities.invokeLater(CommunityDonationTracker::new);
+    }
+}
